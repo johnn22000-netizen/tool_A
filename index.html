@@ -1,0 +1,229 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>tool_A - 學生成績管理工具</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+</head>
+<body class="bg-slate-50 font-sans text-slate-800 min-h-screen flex flex-col">
+
+  <!-- 頂部導覽 -->
+  <header class="bg-white border-b border-slate-200 px-6 py-4 flex justify-between items-center">
+    <div class="flex items-center gap-3">
+      <div class="w-9 h-9 rounded-lg bg-indigo-600 flex items-center justify-center text-white font-bold">
+        <i class="fa-solid fa-calculator"></i>
+      </div>
+      <h1 class="text-lg font-bold text-slate-900">tool_A 學生成績管理工具</h1>
+    </div>
+    <div id="connection-status" class="text-xs font-medium px-3 py-1.5 rounded-full bg-slate-100 text-slate-500">
+      <i class="fa-solid fa-circle-notch fa-spin mr-1"></i> 連線狀態檢查中...
+    </div>
+  </header>
+
+  <main class="max-w-4xl mx-auto px-6 py-8 flex-grow w-full">
+
+    <!-- 狀態 1：載入與初始化中 -->
+    <div id="view-loading" class="bg-white border border-slate-200 rounded-2xl p-10 text-center shadow-sm">
+      <i class="fa-solid fa-arrows-rotate fa-spin text-4xl text-indigo-600 mb-4"></i>
+      <h2 class="text-xl font-bold text-slate-800 mb-2">正在載入專屬資料庫...</h2>
+      <p id="loading-msg" class="text-sm text-slate-500">解密 Token 中，請稍候...</p>
+    </div>
+
+    <!-- 狀態 2：未提供 Token 警告 / 測試輸入 -->
+    <div id="view-no-token" class="hidden bg-white border border-slate-200 rounded-2xl p-8 shadow-sm max-w-lg mx-auto text-center">
+      <div class="w-16 h-16 bg-amber-100 text-amber-600 rounded-full flex items-center justify-center text-2xl mx-auto mb-4">
+        <i class="fa-solid fa-key"></i>
+      </div>
+      <h2 class="text-xl font-bold text-slate-800 mb-2">未檢測到專屬 Token</h2>
+      <p class="text-sm text-slate-500 mb-6">
+        本工具需要綁定您的 Google 試算表資料庫。請由入口網站連結進入，或在下方貼上您已分享權限的 Google Sheet 網址進行測試：
+      </p>
+      
+      <div class="space-y-3">
+        <input type="text" id="manual-sheet-url" placeholder="貼上您的 Google Sheet 分享連結" 
+               class="w-full px-4 py-2.5 text-sm border border-slate-300 rounded-xl focus:ring-2 focus:ring-indigo-500 focus:outline-none">
+        <button onclick="handleManualRegister()" class="w-full bg-indigo-600 hover:bg-indigo-700 text-white font-bold py-2.5 rounded-xl text-sm transition-colors">
+          綁定並產生測試網址
+        </button>
+      </div>
+    </div>
+
+    <!-- 狀態 3：主操作介面 (初始化完成後顯示) -->
+    <div id="view-app" class="hidden space-y-6">
+      <!-- 提示 Banner -->
+      <div class="bg-emerald-50 border border-emerald-200 rounded-2xl p-4 flex items-center justify-between">
+        <div class="flex items-center gap-3">
+          <i class="fa-solid fa-circle-check text-emerald-600 text-xl"></i>
+          <div>
+            <h3 class="text-sm font-bold text-emerald-900">資料庫連線成功</h3>
+            <p id="sheet-id-display" class="text-xs text-emerald-700 font-mono">ID: Unknown</p>
+          </div>
+        </div>
+        <span class="text-xs bg-emerald-100 text-emerald-800 font-medium px-2.5 py-1 rounded-md">
+          工作表初始化完成
+        </span>
+      </div>
+
+      <!-- 示範功能面板 -->
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+        <!-- 學生資料預覽卡片 -->
+        <div class="bg-white border border-slate-200 rounded-2xl p-6 shadow-sm">
+          <div class="flex items-center justify-between mb-4">
+            <h4 class="font-bold text-slate-800 flex items-center gap-2">
+              <i class="fa-solid fa-users text-indigo-500"></i> 子資料庫：學生資料
+            </h4>
+            <span class="text-xs text-slate-400">Sheet: 學生資料</span>
+          </div>
+          <p class="text-xs text-slate-500 mb-4">
+            系統已在您的 Sheet 中確認並建立了「學生資料」工作表（包含標頭：座號、姓名、性別、備註）。
+          </p>
+          <div class="bg-slate-50 rounded-xl p-3 border border-slate-100 text-xs font-mono text-slate-600">
+            預設欄位：[座號 | 姓名 | 性別 | 備註]
+          </div>
+        </div>
+
+        <!-- 學生成績預覽卡片 -->
+        <div class="bg-white border border-slate-200 rounded-2xl p-6 shadow-sm">
+          <div class="flex items-center justify-between mb-4">
+            <h4 class="font-bold text-slate-800 flex items-center gap-2">
+              <i class="fa-solid fa-graduation-cap text-indigo-500"></i> 子資料庫：學生成績
+            </h4>
+            <span class="text-xs text-slate-400">Sheet: 學生成績</span>
+          </div>
+          <p class="text-xs text-slate-500 mb-4">
+            系統已在您的 Sheet 中確認並建立了「學生成績」工作表（包含標頭：座號、科目、分數、測驗日期）。
+          </p>
+          <div class="bg-slate-50 rounded-xl p-3 border border-slate-100 text-xs font-mono text-slate-600">
+            預設欄位：[座號 | 科目 | 分數 | 測驗日期]
+          </div>
+        </div>
+      </div>
+    </div>
+
+  </main>
+
+  <script>
+    // ⚠️ 請替換為你在階段二得到的 GAS Web App URL
+    const GAS_API_URL = "https://script.google.com/macros/s/AKfycbzq_tuayTvoxvzJw59NCWo5KFDDN2v2oPtIR6jHKf3E8HqizvupYAHOVMaID3192WcWmg/exec";
+
+    // 定義本工具 tool_A 所需的工作表結構 (Auto Schema)
+    const REQUIRED_SHEETS = [
+      { name: "學生資料", headers: ["座號", "姓名", "性別", "備註"] },
+      { name: "學生成績", headers: ["座號", "科目", "分數", "測驗日期"] }
+    ];
+
+    let currentSheetId = null;
+
+    document.addEventListener("DOMContentLoaded", () => {
+      initApp();
+    });
+
+    async function initApp() {
+      const urlParams = new URLSearchParams(window.location.search);
+      const token = urlParams.get("token");
+
+      if (!token) {
+        showView("no-token");
+        updateStatus("未綁定資料庫", "amber");
+        return;
+      }
+
+      try {
+        // 第一步：向後端 API 解密 Token 取得 Sheet ID
+        updateLoading("正在安全驗證與解密權限...");
+        const decryptRes = await fetch(`${GAS_API_URL}?action=decryptToken&token=${encodeURIComponent(token)}`);
+        const decryptData = await decryptRes.json();
+
+        if (!decryptData.success) throw new Error("無效或已過期的 Token！");
+        currentSheetId = decryptData.sheetId;
+
+        // 第二步：初始化 Sheet (強制生成需要的子資料庫/工作表)
+        updateLoading("正在檢查與建立工具所需的資料庫結構...");
+        const initRes = await fetch(GAS_API_URL, {
+          method: "POST",
+          headers: { "Content-Type": "text/plain;charset=utf-8" },
+          body: JSON.stringify({
+            action: "initUserSheet",
+            token: token,
+            requiredSheets: REQUIRED_SHEETS
+          })
+        });
+        const initData = await initRes.json();
+
+        if (!initData.success) throw new Error("資料庫初始化失敗，請確認您的 Google Sheet 已開放權限。");
+
+        // 完成初始化，進入主畫面
+        document.getElementById("sheet-id-display").textContent = `Sheet ID: ${currentSheetId}`;
+        showView("app");
+        updateStatus("已連線至個人資料庫", "emerald");
+
+      } catch (err) {
+        alert("初始化失敗：" + err.message);
+        showView("no-token");
+        updateStatus("連線失敗", "red");
+      }
+    }
+
+    // 處理手動輸入 Sheet 網址測試
+    async function handleManualRegister() {
+      const urlInput = document.getElementById("manual-sheet-url").value.trim();
+      if (!urlInput) {
+        alert("請輸入有效的 Google Sheet 連結！");
+        return;
+      }
+
+      try {
+        updateStatus("正在註冊並產生專屬連結...", "indigo");
+        const res = await fetch(GAS_API_URL, {
+          method: "POST",
+          headers: { "Content-Type": "text/plain;charset=utf-8" },
+          body: JSON.stringify({
+            action: "registerUserTool",
+            toolId: "tool_A",
+            userEmail: "test-user@gmail.com",
+            userSheetLink: urlInput
+          })
+        });
+        const data = await res.json();
+
+        if (data.success && data.data.finalWebLink) {
+          // 直接轉址到帶有加密 Token 的專屬網址
+          window.location.href = data.data.finalWebLink;
+        } else {
+          throw new Error(data.message || "註冊失敗");
+        }
+      } catch (err) {
+        alert("發生錯誤：" + err.message);
+        updateStatus("未綁定資料庫", "amber");
+      }
+    }
+
+    // UI 切換工具函式
+    function showView(viewName) {
+      document.getElementById("view-loading").classList.add("hidden");
+      document.getElementById("view-no-token").classList.add("hidden");
+      document.getElementById("view-app").classList.add("hidden");
+
+      document.getElementById(`view-${viewName}`).classList.remove("hidden");
+    }
+
+    function updateLoading(msg) {
+      document.getElementById("loading-msg").textContent = msg;
+    }
+
+    function updateStatus(text, color) {
+      const statusEl = document.getElementById("connection-status");
+      const colorClasses = {
+        emerald: "bg-emerald-50 text-emerald-700 border border-emerald-200",
+        amber: "bg-amber-50 text-amber-700 border border-amber-200",
+        red: "bg-red-50 text-red-700 border border-red-200",
+        indigo: "bg-indigo-50 text-indigo-700 border border-indigo-200"
+      };
+      statusEl.className = `text-xs font-medium px-3 py-1.5 rounded-full ${colorClasses[color] || colorClasses.amber}`;
+      statusEl.innerHTML = `<i class="fa-solid fa-circle text-[8px] mr-1.5"></i>${text}`;
+    }
+  </script>
+</body>
+</html>
